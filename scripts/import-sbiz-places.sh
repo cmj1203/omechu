@@ -14,6 +14,9 @@ fi
 : "${SUPABASE_URL:?SUPABASE_URL 이 필요해요}"
 : "${SUPABASE_SERVICE_ROLE_KEY:?SUPABASE_SERVICE_ROLE_KEY 가 필요해요}"
 
+# 큰 가져오기 직후에는 DB가 바빠서 요청이 시간 제한(HTTP 500)에 걸리기도 해요. 5분쯤 기다리며 다시 보내요.
+DB_RETRY=(--retry 10 --retry-delay 30 --retry-all-errors)
+
 WORK="${TMPDIR:-/tmp}/omechu-sbiz"
 mkdir -p "$WORK"
 STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -47,7 +50,7 @@ if [ "${DRY_RUN:-}" = "1" ]; then
 fi
 
 count_places() {
-	curl -fsS -o /dev/null -D - "$SUPABASE_URL/rest/v1/places?select=osm_id&source=eq.sbiz$1" \
+	curl -fsS "${DB_RETRY[@]}" -o /dev/null -D - "$SUPABASE_URL/rest/v1/places?select=osm_id&source=eq.sbiz$1" \
 		-H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
 		-H "Prefer: count=exact" -H "Range: 0-0" \
 		| tr -d '\r' | awk -F/ 'tolower($1) ~ /^content-range:/ {print $2}'
@@ -69,7 +72,7 @@ if [ "$FRESH" -lt $((BEFORE * 8 / 10)) ]; then
 fi
 
 echo "3/3 문 닫은 가게 지우는 중... (새로 올린 가게 ${FRESH}곳)"
-curl -fsS -X DELETE "$SUPABASE_URL/rest/v1/places?source=eq.sbiz&imported_at=lt.$STARTED_AT" \
+curl -fsS "${DB_RETRY[@]}" -X DELETE "$SUPABASE_URL/rest/v1/places?source=eq.sbiz&imported_at=lt.$STARTED_AT" \
 	-H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
 	-H "Prefer: return=minimal"
 echo "끝났어요."
