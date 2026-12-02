@@ -21,7 +21,8 @@ WORK="${TMPDIR:-/tmp}/omechu-osm"
 mkdir -p "$WORK"
 STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
-BASE_URL=https://download.geofabrik.de/asia/south-korea
+# Geofabrik이 지역 파일을 '지역 이름/' 폴더 안으로 옮겨서(2026-12 확인) 폴더까지 적어요. 옛 주소는 301로 넘기기만 해서 아래 날짜 찾기가 실패해요.
+BASE_URL=https://download.geofabrik.de/asia/south-korea/south-korea
 # Geofabrik의 '-latest' 주소는 날짜 붙은 파일로 넘겨주는데, GitHub 러너에서는 같은 주소로 계속 넘겨서(무한 이동) 받을 수 없어요.
 # 그래서 넘겨줄 주소에 날짜가 있으면 그걸 쓰고, 없으면 오늘부터 하루씩 거슬러 날짜 붙은 파일을 찾아요.
 # 아직 없는 날짜는 응답 없이 기다리기도 해서, 한 번에 30초까지만 기다려요.
