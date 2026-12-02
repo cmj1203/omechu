@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # scripts/refresh-on-mac.sh 를 매일 아침 6시에 깨우는 launchd 예약을 이 맥에 설치해요. 다시 돌리면 새 설정으로 바꿔요.
-# GitHub Actions 예약(2일 새벽 3시)이 끝난 뒤 돌게 6시로 뒀어요. 그 시각에 맥이 자고 있었으면 깨어날 때 돌고, 꺼져 있었으면 다음 날 6시에 돌아요.
+# GitHub Actions 예약(2일 새벽 3시 17분에 시작, 6시 전에 끝남)이 끝난 뒤 돌게 6시로 뒀어요. refresh-on-mac.sh 도 2일 6시 전에는 돌지 않아요. 그 시각에 맥이 자고 있었으면 깨어날 때 돌고, 꺼져 있었으면 다음 날 6시에 돌아요.
 # 지우기: launchctl bootout "gui/$(id -u)/com.omechu.monthly-refresh" && rm ~/Library/LaunchAgents/com.omechu.monthly-refresh.plist
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

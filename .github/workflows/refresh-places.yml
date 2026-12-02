@@ -1,12 +1,13 @@
 # 매달 OpenStreetMap에서 식당·카페·술집 정보를 다시 받아 Supabase places 표를 새로 채우고, 상가(상권)정보 음식점도 다시 더해요.
-# 공무원 맛집과 폐업 제외는 여기서 끝나지 않아 맥에서 돌려요(scripts/refresh-on-mac.sh).
+# 공무원 맛집과 폐업 제외는 여기서 끝나지 않아 맥에서 돌려요(scripts/refresh-on-mac.sh). 이 예약이 빠지거나 실패하면 식당 정보도 맥이 6시에 대신 받아요.
 # 저장소 Settings → Secrets and variables → Actions 에 SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY 가 있어야 해요.
 # Actions 탭에서 'Run workflow'를 눌러 바로 돌릴 수도 있어요.
 name: 식당 정보 새로고침
 
 on:
   schedule:
-    - cron: "0 18 1 * *" # 매달 2일 새벽 3시(한국 시간)
+    # 정각 예약은 GitHub가 붐벼서 늦거나 빠질 수 있어 17분으로 뒀어요(2026-12 예약이 빠짐).
+    - cron: "17 18 1 * *" # 매달 2일 새벽 3시 17분(한국 시간)
   workflow_dispatch:
 
 permissions:
@@ -22,15 +23,30 @@ jobs:
     # OpenStreetMap·상가정보를 합쳐 50분쯤 걸려요.
     timeout-minutes: 120
     steps:
+      # 예약이 밀려 늦게 시작하면 6시에 도는 맥의 월간 새로고침과 겹쳐, 서로 올린 가게를 지울 수 있어요.
+      # 한국 시간 3시대(UTC 1일 18시대)에 시작한 예약만 돌아요. 그러면 제한 시간(120분)을 다 써도 6시 전에 끝나요.
+      # 더 늦게 시작하면 받지 않고 끝내서 맥이 대신 받게 해요. 직접 돌릴 때(Run workflow)는 보지 않아요.
+      - name: 예약이 제때 시작했는지 확인
+        id: start
+        if: github.event_name == 'schedule'
+        run: |
+          if [ "$(date -u +%d%H)" != "0118" ]; then
+            echo "late=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::예약이 늦게 시작해서 받지 않았어요. 맥의 월간 새로고침이 대신 받아요."
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.start.outputs.late != 'true'
       - name: osmium 설치
+        if: steps.start.outputs.late != 'true'
         run: sudo apt-get update && sudo apt-get install -y osmium-tool
       - name: 식당 정보 가져오기
+        if: steps.start.outputs.late != 'true'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: bash scripts/import-places.sh
       - name: 상가정보 식당 가져오기
+        if: steps.start.outputs.late != 'true'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

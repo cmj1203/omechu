@@ -3,6 +3,7 @@
 # GitHub Actions(.github/workflows/refresh-places.yml)가 매달 자동으로 실행하고, 직접 돌려도 돼요.
 # 필요한 것: osmium-tool, SUPABASE_URL · SUPABASE_SERVICE_ROLE_KEY (.env.local 이나 환경 변수)
 # DRY_RUN=1 bash scripts/import-places.sh 로 돌리면 내려받고 고르기까지만 하고 DB는 건드리지 않아요.
+# SKIP_IF_FRESH_SINCE=2026-12-01T00:00:00Z 처럼 시각을 주면, 그 뒤에 끝난 가져오기가 이미 있을 때 받지 않고 끝내요(scripts/refresh-on-mac.sh 가 써요).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [ -f ./.env.local ]; then
@@ -19,6 +20,21 @@ fi
 
 # 큰 가져오기 직후에는 DB가 바빠서 요청이 시간 제한(HTTP 500)에 걸리기도 해요. 5분쯤 기다리며 다시 보내요.
 DB_RETRY=(--retry 10 --retry-delay 30 --retry-all-errors)
+
+# 끝난 가져오기는 그 전 가게를 모두 지우니, SKIP_IF_FRESH_SINCE 뒤에 올린 가게는 있고 앞에 올린 가게는 없으면 이미 끝난 거예요.
+# 가게 수를 세면 DB가 바쁠 때 시간 제한에 걸려서, 한 곳만 읽어 봐요.
+if [ -n "${SKIP_IF_FRESH_SINCE:-}" ]; then
+	one_place() {
+		curl -fsS "${DB_RETRY[@]}" "$SUPABASE_URL/rest/v1/places?select=osm_id&source=eq.osm&imported_at=$1.$SKIP_IF_FRESH_SINCE&limit=1" \
+			-H "apikey: $SUPABASE_SERVICE_ROLE_KEY" -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY"
+	}
+	NEWER="$(one_place gte)"
+	OLDER="$(one_place lt)"
+	if [ "$NEWER" != "[]" ] && [ "$OLDER" = "[]" ]; then
+		echo "식당 정보는 이미 새로 받았어요. 건너뛰어요."
+		exit 0
+	fi
+fi
 
 WORK="${TMPDIR:-/tmp}/omechu-osm"
 mkdir -p "$WORK"
