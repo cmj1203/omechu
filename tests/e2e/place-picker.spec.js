@@ -37,7 +37,7 @@ async function answer(page, index, status) {
 }
 
 async function pendingCount(page) {
-	return page.evaluate(() => window.__kakaoPending.length);
+	return page.evaluate(() => window.__kakaoPending?.length ?? 0);
 }
 
 test.beforeEach(async ({ page }) => {

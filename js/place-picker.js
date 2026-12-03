@@ -70,6 +70,8 @@ export function initPlacePicker(dialog) {
 
 	async function search(query) {
 		const id = ++searchId;
+		// close 이벤트는 창이 닫힌 뒤 조금 늦게 와요. 그 사이에 온 응답도 버리게 창이 열려 있는지를 같이 봐요.
+		const stale = () => id !== searchId || !dialog.open;
 		list.replaceChildren();
 		if (!query) {
 			showMessage("찾을 곳의 이름을 적어 주세요.");
@@ -80,17 +82,17 @@ export function initPlacePicker(dialog) {
 		try {
 			kakao = await loadKakao();
 		} catch (error) {
-			if (id === searchId) {
+			if (!stale()) {
 				failed = true;
 				showMessage(error.message + " 창을 닫고 위치 칸에 직접 적어 주세요.");
 			}
 			return;
 		}
-		if (id !== searchId) {
+		if (stale()) {
 			return;
 		}
 		new kakao.maps.services.Places().keywordSearch(query, (places, status) => {
-			if (id !== searchId) {
+			if (stale()) {
 				return;
 			}
 			failed = false;
