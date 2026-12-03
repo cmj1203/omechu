@@ -424,6 +424,21 @@ describe("showSearch: 가게·메뉴 검색 목록", () => {
 		await until(() => message()?.includes("못했어요"));
 		expect(message()).toBe("가게를 찾지 못했어요. 잠시 후 다시 찾아 주세요.");
 	});
+
+	test("2km 엔 없고 5km 검색만 실패하면 오류 대신 2km 안에 없었다고 안내한다", async () => {
+		const warn = spyOn(console, "warn").mockImplementation(() => {});
+		try {
+			places({ 5000: { menu: new Error("db down") } });
+			const nearby = await start();
+			input().value = "강남역";
+			nearby.showSearch("김밥", []);
+			await until(() => message()?.includes("못했어요"));
+			expect(message()).toContain("2km");
+			expect(result().querySelector(".nearby-footer")).not.toBeNull();
+		} finally {
+			warn.mockRestore();
+		}
+	});
 });
 
 describe("hide", () => {

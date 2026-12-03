@@ -239,7 +239,8 @@ export function initNearby(section) {
 	function renderList(target, origin, found) {
 		shownPick = null;
 		if (found.places.length === 0) {
-			showMessage(origin.label + " 근처 " + found.searchedKm + "km 안에서 '" + target.name + "' 가게를 찾지 못했어요.", target, origin);
+			const notFound = origin.label + " 근처 " + found.searchedKm + "km 안에서 '" + target.name + "' 가게를 찾지 못했어요.";
+			showMessage(found.widerFailed ? notFound + " 더 넓은 범위는 지금 확인하지 못했어요. 잠시 후 다시 찾아 주세요." : notFound, target, origin);
 			return;
 		}
 		const nodes = [];

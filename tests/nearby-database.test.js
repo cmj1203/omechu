@@ -11,6 +11,7 @@ const kimchiStew = {
 	broad_terms: ["찌개"],
 	broad_categories: ["한식/국/탕/찌개류"],
 };
+const statementTimeout = { code: "57014", message: "canceling statement due to statement timeout" };
 const cake = { name: "케이크", kinds: ["간식"], cuisine: "양식", search_terms: ["케이크", "찌개"], categories: ["카페/디저트"] };
 
 describe("walkMinutes", () => {
@@ -88,6 +89,27 @@ describe("searchDatabase", () => {
 		const failure = new Error("rpc failed");
 		useFakeRpc(() => ({ data: null, error: failure }));
 		await expect(searchDatabase(origin, [kimchiStew], null)).rejects.toBe(failure);
+	});
+
+	test("문장 시간 초과(57014)면 같은 인자로 한 번 더 부른다", async () => {
+		const calls = useFakeRpc((params, call) => (call === 0 ? { data: null, error: statementTimeout } : { data: [], error: null }));
+		expect(await searchDatabase(origin, [kimchiStew], null, 5000)).toEqual([]);
+		expect(calls).toHaveLength(2);
+		expect(calls[1]).toEqual(calls[0]);
+	});
+
+	test("다시 불러도 시간 초과면 두 번째 오류를 던지고 더 부르지 않는다", async () => {
+		const again = { ...statementTimeout };
+		const calls = useFakeRpc((params, call) => ({ data: null, error: call === 0 ? statementTimeout : again }));
+		await expect(searchDatabase(origin, [kimchiStew], null)).rejects.toBe(again);
+		expect(calls).toHaveLength(2);
+	});
+
+	test("시간 초과가 아닌 오류는 다시 부르지 않는다", async () => {
+		const failure = { code: "PGRST202", message: "Could not find the function" };
+		const calls = useFakeRpc(() => ({ data: null, error: failure }));
+		await expect(searchDatabase(origin, [kimchiStew], null)).rejects.toBe(failure);
+		expect(calls).toHaveLength(1);
 	});
 
 	test("Supabase 가 없으면 오류를 던진다", async () => {

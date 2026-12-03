@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { useFakeRpc, useNoSupabase } from "./helpers/fake-supabase.js";
-import { listRestaurants, searchRestaurants } from "../js/nearby-restaurant-search.js";
+import { listRestaurants, searchRestaurants, searchStores } from "../js/nearby-restaurant-search.js";
 
 const origin = { label: "시청역", lat: 37.5, lng: 127 };
 const kimchiStew = {
@@ -37,6 +37,13 @@ function toRow({ officialVisits, walkMinutes, ...place }) {
 }
 
 const names = (places) => places.map((place) => place.name);
+
+const statementTimeout = { code: "57014", message: "canceling statement due to statement timeout" };
+
+// 2km 부름은 빈 결과, 5km 부름은 다시 불러도 늘 문장 시간 초과예요.
+function widerTimesOut() {
+	return useFakeRpc((params) => (params.p_radius === 5000 ? { data: null, error: statementTimeout } : { data: [], error: null }));
+}
 
 let random;
 let warn;
@@ -236,6 +243,27 @@ describe("listRestaurants", () => {
 		answer({ 2000: { menu: failure } });
 		const error = await listRestaurants([tonkatsu], origin).catch((caught) => caught);
 		expect(error.message).toBe("가게 목록을 불러오지 못했어요. 잠시 후 다시 눌러 주세요.");
+		expect(error.cause).toBe(failure);
+	});
+
+	test("2km 엔 없고 5km 검색만 실패하면 던지지 않고 2km 결과에 widerFailed 를 단다", async () => {
+		const calls = widerTimesOut();
+		expect(await listRestaurants([tonkatsu], origin)).toEqual({ places: [], wider: false, searchedKm: 2, widerFailed: true });
+		expect(calls.map((call) => call.params.p_radius)).toEqual([2000, 5000, 5000]);
+	});
+});
+
+describe("searchStores: 가게 이름으로 찾기", () => {
+	test("2km 엔 없고 5km 검색만 실패하면 던지지 않고 2km 결과에 widerFailed 를 단다", async () => {
+		const calls = widerTimesOut();
+		expect(await searchStores("김밥천국", [], origin)).toEqual({ places: [], wider: false, searchedKm: 2, widerFailed: true });
+		expect(calls.map((call) => call.params.p_radius)).toEqual([2000, 5000, 5000]);
+	});
+
+	test("2km 검색이 실패하면 지금처럼 다시 찾아 달라는 오류를 던진다", async () => {
+		const failure = new Error("rpc failed");
+		answer({ 2000: { menu: failure } });
+		const error = await searchStores("김밥천국", [], origin).catch((caught) => caught);
 		expect(error.cause).toBe(failure);
 	});
 });

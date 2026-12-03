@@ -91,6 +91,9 @@ async function searchByName(query, origin) {
 		try {
 			found = await searchDatabase(origin, [byName], null, radius, searchTerms, () => []);
 		} catch (error) {
+			if (radius === WIDER_RADIUS_METERS) {
+				return widerFailed(error);
+			}
 			throw new Error("가게를 찾지 못했어요. 잠시 후 다시 찾아 주세요.", { cause: error });
 		}
 		const places = withoutDuplicates(found.filter((place) => place.matched).map((place) => ({ ...place, menuName: query })))
@@ -111,6 +114,9 @@ export async function listRestaurants(filterMenus, origin) {
 		try {
 			found = await searchDatabase(origin, filterMenus, null, radius, mainTerms, mainCategories);
 		} catch (error) {
+			if (radius === WIDER_RADIUS_METERS) {
+				return widerFailed(error);
+			}
 			throw new Error("가게 목록을 불러오지 못했어요. 잠시 후 다시 눌러 주세요.", { cause: error });
 		}
 		const places = withoutDuplicates(found
@@ -126,6 +132,12 @@ export async function listRestaurants(filterMenus, origin) {
 			return { places, wider: radius === WIDER_RADIUS_METERS, searchedKm: radius / 1000 };
 		}
 	}
+}
+
+// 2km 안에는 없었는데 5km까지 넓힌 검색만 실패했으면, 오류 대신 2km 결과를 돌려주고 widerFailed 로 알려요.
+function widerFailed(error) {
+	console.warn("5km까지 넓혀 찾지 못했어요.", error);
+	return { places: [], wider: false, searchedKm: SEARCH_RADIUS_METERS / 1000, widerFailed: true };
 }
 
 async function choose(menu, filterMenus, forMenu, forFilters, pickFrom) {
