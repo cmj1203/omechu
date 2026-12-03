@@ -11,6 +11,8 @@ import time
 import urllib.error
 import urllib.request
 
+from place_order import sorted_by_location
+
 # 한 번에 많이 올리면 이름 색인을 정리하는 묶음이 DB 시간 제한(8초)을 넘어요(11-05 Actions 실패). 상가정보와 같이 500곳씩 올려요.
 BATCH_SIZE = 500
 
@@ -103,7 +105,8 @@ def main():
         print(f"시험: 올릴 가게 {total:,}곳", flush=True)
         return
     batch, total = [], 0
-    for place in read_places(path, imported_at):
+    # DB가 올린 순서대로 적으니, 가까운 가게끼리 이어서 올려요(place_order.py).
+    for place in sorted_by_location(read_places(path, imported_at)):
         batch.append(place)
         if len(batch) == BATCH_SIZE:
             upload(batch)

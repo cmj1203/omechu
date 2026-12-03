@@ -17,6 +17,8 @@ import urllib.parse
 import urllib.request
 import zipfile
 
+from place_order import sorted_by_location
+
 # 2000곳씩 올리면 평소 3초쯤 걸리다가, 이름 색인(GIN)이 쌓아 둔 목록을 정리하는 묶음에서 API 시간 제한 8초를 넘었어요(11-02).
 BATCH_SIZE = 500
 SAME_PLACE_METERS = 150
@@ -176,7 +178,8 @@ def main():
         print("시험: " + ", ".join(f"{label} {count:,}곳" for label, count in counts.items()), flush=True)
         return
     batch, total = [], 0
-    for place in places:
+    # DB가 올린 순서대로 적으니, 가까운 가게끼리 이어서 올려요(place_order.py).
+    for place in sorted_by_location(places):
         batch.append(place)
         if len(batch) == BATCH_SIZE:
             request("POST", "/rest/v1/places?on_conflict=osm_id", batch, {"Prefer": "resolution=merge-duplicates,return=minimal"})
