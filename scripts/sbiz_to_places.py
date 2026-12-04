@@ -149,7 +149,6 @@ def read_places(zip_path, imported_at, pattern, menu_categories, cells, counts):
                 amenity, shop, cuisine = kind(middle, sub)
                 number = row[col["건물부번지"]].strip()
                 road = row[col["도로명"]].split()[-1:] + [row[col["건물본번지"]].strip() + ("-" + number if number else "")]
-                counts["올림"] += 1
                 yield {
                     "osm_id": "sb" + row[col["상가업소번호"]],
                     "name": name[:120],
@@ -171,15 +170,14 @@ def main():
     pattern, menu_categories = menu_pattern()
     cells = osm_places_by_cell()
     counts = {"올림": 0, "OpenStreetMap 에 있음": 0, "좌표 없음": 0}
-    places = read_places(zip_path, imported_at, pattern, menu_categories, cells, counts)
+    # DB가 올린 순서대로 적으니, 가까운 가게끼리 이어서 올려요(place_order.py). 같은 가게 번호는 한 번만 올라가니, 올릴 가게 수는 추린 뒤에 세요.
+    places = sorted_by_location(read_places(zip_path, imported_at, pattern, menu_categories, cells, counts))
+    counts["올림"] = len(places)
     if os.environ.get("DRY_RUN") == "1":
-        for _ in places:
-            pass
         print("시험: " + ", ".join(f"{label} {count:,}곳" for label, count in counts.items()), flush=True)
         return
     batch, total = [], 0
-    # DB가 올린 순서대로 적으니, 가까운 가게끼리 이어서 올려요(place_order.py).
-    for place in sorted_by_location(places):
+    for place in places:
         batch.append(place)
         if len(batch) == BATCH_SIZE:
             request("POST", "/rest/v1/places?on_conflict=osm_id", batch, {"Prefer": "resolution=merge-duplicates,return=minimal"})

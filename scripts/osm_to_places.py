@@ -100,13 +100,13 @@ def upload(rows):
 
 def main():
     path, imported_at = sys.argv[1], sys.argv[2]
+    # DB가 올린 순서대로 적으니, 가까운 가게끼리 이어서 올려요(place_order.py). 같은 가게 번호는 한 번만 올라가니, 올릴 가게 수는 추린 뒤에 세요.
+    places = sorted_by_location(read_places(path, imported_at))
     if os.environ.get("DRY_RUN") == "1":
-        total = sum(1 for _ in read_places(path, imported_at))
-        print(f"시험: 올릴 가게 {total:,}곳", flush=True)
+        print(f"시험: 올릴 가게 {len(places):,}곳", flush=True)
         return
     batch, total = [], 0
-    # DB가 올린 순서대로 적으니, 가까운 가게끼리 이어서 올려요(place_order.py).
-    for place in sorted_by_location(read_places(path, imported_at)):
+    for place in places:
         batch.append(place)
         if len(batch) == BATCH_SIZE:
             upload(batch)
